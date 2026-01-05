@@ -1,8 +1,10 @@
 import telebot
 from telebot import types
+import os
 
-TOKEN = "8200223295:AAEQlFQ-yLNRfq9URoaftfsXPcNC_AGIwRU"
-ADMIN_ID = 6411834890
+# ===== НАСТРОЙКИ =====
+TOKEN = os.getenv("8200223295:AAEQlFQ-yLNRfq9URoaftfsXPcNC_AGIwRU") or "8200223295:AAEQlFQ-yLNRfq9URoaftfsXPcNC_AGIwRU"
+ADMIN_ID = 8504964617
 
 bot = telebot.TeleBot(TOKEN)
 
@@ -11,7 +13,6 @@ booking_users = set()
 anketa_users = set()
 complaint_users = set()
 
-# кому админ сейчас отвечает
 admin_reply_target = {}
 
 # ================= /start =================
@@ -24,13 +25,16 @@ def start(message):
         types.InlineKeyboardButton("3. Жалобы", callback_data="complaint")
     )
 
-    with open("banner.jpg", "rb") as photo:
-        bot.send_photo(
-            message.chat.id,
-            photo,
-            caption="Выбери раздел:",
-            reply_markup=markup
-        )
+    try:
+        with open("banner.jpg", "rb") as photo:
+            bot.send_photo(
+                message.chat.id,
+                photo,
+                caption="Выбери раздел:",
+                reply_markup=markup
+            )
+    except:
+        bot.send_message(message.chat.id, "Выбери раздел:", reply_markup=markup)
 
 # ================= МЕНЮ =================
 @bot.callback_query_handler(func=lambda call: call.data in ["booking", "anketa", "complaint"])
@@ -60,15 +64,13 @@ def menu(call):
     bot.send_message(call.message.chat.id, text)
     bot.answer_callback_query(call.id)
 
-# ================= ОТВЕТ АДМИНА (ПЕРВЫМ) =================
+# ================= ОТВЕТ АДМИНА =================
 @bot.message_handler(func=lambda m: m.chat.id == ADMIN_ID)
 def admin_reply(message):
-    admin_id = message.from_user.id
-
-    if admin_id in admin_reply_target:
-        user_id = admin_reply_target.pop(admin_id)
+    if ADMIN_ID in admin_reply_target:
+        user_id = admin_reply_target.pop(ADMIN_ID)
         bot.send_message(user_id, message.text)
-        bot.send_message(admin_id, "✅ Ответ отправлен пользователю")
+        bot.send_message(ADMIN_ID, "✅ Ответ отправлен пользователю")
         return
 
 # ================= БРОНЬ =================
@@ -89,8 +91,6 @@ def booking_forward(message):
 
     bot.send_message(ADMIN_ID, info)
     bot.forward_message(ADMIN_ID, message.chat.id, message.message_id)
-
-    # подтверждение пользователю
     bot.send_message(message.chat.id, "✅ Бронь принята")
 
 # ================= АНКЕТНИЦА =================
@@ -139,7 +139,6 @@ def complaint_forward(message):
 
     bot.send_message(ADMIN_ID, info)
     bot.forward_message(ADMIN_ID, message.chat.id, message.message_id)
-
     bot.send_message(message.chat.id, "✅ Жалоба отправлена администрации")
 
 # ================= КНОПКИ АДМИНА =================
@@ -150,21 +149,17 @@ def admin_actions(call):
 
     if action == "accept":
         bot.send_message(user_id, "🎉 Добро пожаловать!")
-        bot.answer_callback_query(call.id, "Принято")
 
     elif action == "reject":
         bot.send_message(user_id, "❌ Вы не прошли")
-        bot.answer_callback_query(call.id, "Отказано")
 
     elif action == "reply":
-        admin_reply_target[call.from_user.id] = user_id
-        bot.send_message(
-            call.from_user.id,
-            "✏️ Напишите сообщение — оно будет отправлено пользователю"
-        )
-        bot.answer_callback_query(call.id)
+        admin_reply_target[ADMIN_ID] = user_id
+        bot.send_message(ADMIN_ID, "✏️ Напишите сообщение пользователю")
+
+    bot.answer_callback_query(call.id)
 
 # ================= ЗАПУСК =================
 print("Бот запущен...")
 bot.remove_webhook()
-bot.infinity_polling()
+bot.infinity_polling(skip_pending=True)
